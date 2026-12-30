@@ -57,14 +57,16 @@ function WalletControl({ compact = false }: { compact?: boolean }) {
 }
 
 function TokenBalance({ token }: { token: Token }) {
-  const { address } = useAccount();
+  const { address, chainId } = useAccount();
+  const onBsc = chainId === bsc.id;
   const { data, isLoading } = useBalance({
     address,
     token: token.native ? undefined : token.address,
-    query: { enabled: Boolean(address) },
+    query: { enabled: Boolean(address) && onBsc },
   });
 
   if (!address) return <span className="token-balance">Connect wallet to view balance</span>;
+  if (!onBsc) return <span className="token-balance">Switch to BNB Chain for balance</span>;
   if (isLoading) return <span className="token-balance">Balance loading…</span>;
   return <span className="token-balance">Balance: {data ? Number(data.formatted).toLocaleString(undefined, { maximumFractionDigits: 5 }) : "0"} {token.symbol}</span>;
 }
@@ -150,7 +152,7 @@ export default function App() {
           <TokenField label="You pay" token={fromToken} onChoose={() => setPicker("from")} amount={fromAmount} onAmountChange={setFromAmount}/>
           <button className="switch-btn" aria-label="Switch selected tokens" onClick={() => {setFromToken(toToken);setToToken(fromToken);}}><ArrowDownUp size={17}/></button>
           <TokenField label="You receive" token={toToken} onChoose={() => setPicker("to")} amount="" readOnly/>
-          <button className="connect-wide" disabled={!isConnected || wrongNetwork || !validAmount || fromToken.symbol === toToken.symbol}><Wallet size={17}/>{!isConnected ? "Connect wallet to continue" : wrongNetwork ? "Switch to BNB Chain" : "Swap unavailable — routing not connected"}</button>
+          <button className="connect-wide" disabled><Wallet size={17}/>{!isConnected ? "Connect wallet to continue" : wrongNetwork ? "Switch to BNB Chain" : "Swap unavailable — routing not connected"}</button>
           <p className="notice">Token selection and on-chain balance reads are enabled. Live prices, route quotes, price impact, approvals and swap execution are not connected. This interface will not submit a transaction.</p>
         </div>
         <aside className="side-panel"><div className="side-title"><span className="side-icon"><BarChart3 size={18}/></span><div><strong>Boli ecosystem</strong><small>One culture. Many opportunities.</small></div></div>{[{name:"Boli Liquidity",desc:"Provide liquidity and support markets",icon:"◈"},{name:"Boli Grill",desc:"Explore future staking utilities",icon:"♨"},{name:"Boli Farms",desc:"Discover ecosystem opportunities",icon:"✳"},{name:"Boli Pad",desc:"Explore community launches",icon:"↗"}].map(item=><button className="ecosystem-row" key={item.name} onClick={()=>setActive(item.name)}><span className="eco-symbol">{item.icon}</span><span><strong>{item.name}</strong><small>{item.desc}</small></span><ArrowUpRight size={16}/></button>)}<div className="coming-soon"><span><Plus size={14}/> MORE IN DEVELOPMENT</span><p>Quests, Street Grillers and Boli Heat Map are on the roadmap.</p></div></aside></div>
