@@ -54,12 +54,21 @@ function WalletControl({ compact = false }: { compact?: boolean }) {
     );
   }
 
-  const connector = connectors[0];
+  const walletConnectConnector = connectors.find((connector) => connector.id === "walletConnect");
+  const injectedConnector = connectors.find((connector) => connector.id.startsWith("injected"));
   return (
     <div className={compact ? "wallet-control compact" : "wallet-control"}>
-      <button className="wallet-btn" disabled={!connector || isPending} onClick={() => connector && connect({ connector })}>
-        <Wallet size={16} /> {isPending ? "Connecting…" : "Connect Wallet"}
-      </button>
+      {walletConnectConnector && (
+        <button className="wallet-btn" disabled={isPending} onClick={() => connect({ connector: walletConnectConnector })}>
+          <Wallet size={16} /> {isPending ? "Connecting…" : "Connect Wallet"}
+        </button>
+      )}
+      {injectedConnector && (
+        <button className="wallet-btn wallet-secondary" disabled={isPending} onClick={() => connect({ connector: injectedConnector })}>
+          Browser wallet
+        </button>
+      )}
+      {!walletConnectConnector && !injectedConnector && <span className="wallet-error">Wallet connection is not configured.</span>}
       {error && <span className="wallet-error">{error.message}</span>}
     </div>
   );
