@@ -1,7 +1,24 @@
-import { useState } from "react";
-import { useAccount, useConnect, useDisconnect, useSwitchChain } from "wagmi";
+import { useMemo, useState } from "react";
+import { useAccount, useBalance, useConnect, useDisconnect, useSwitchChain } from "wagmi";
 import { bsc } from "wagmi/chains";
-import { ArrowDownUp, ArrowUpRight, BarChart3, ChevronDown, Flame, Menu, Plus, Wallet, X, LogOut } from "lucide-react";
+import { ArrowDownUp, ArrowUpRight, BarChart3, Check, ChevronDown, ExternalLink, Flame, Menu, Plus, Search, Wallet, X, LogOut } from "lucide-react";
+import type { Address } from "viem";
+
+type Token = {
+  symbol: string;
+  name: string;
+  address?: Address;
+  decimals: number;
+  native?: boolean;
+  description: string;
+};
+
+const tokens: Token[] = [
+  { symbol: "BNB", name: "BNB", decimals: 18, native: true, description: "Native BNB Chain asset" },
+  { symbol: "WBNB", name: "Wrapped BNB", address: "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c", decimals: 18, description: "Wrapped BNB" },
+  { symbol: "USDT", name: "Tether USD (Binance-Peg)", address: "0x55d398326f99059fF775485246999027B3197955", decimals: 18, description: "Binance-Peg BSC-USD" },
+  { symbol: "USDC", name: "USD Coin (Binance-Peg)", address: "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d", decimals: 18, description: "Binance-Peg USDC" },
+];
 
 const navItems = ["Swap", "Liquidity", "Boli Grill", "Boli Farms", "Boli Pad"];
 
@@ -23,6 +40,7 @@ function WalletControl({ compact = false }: { compact?: boolean }) {
             <span className="wallet-dot" /> {address.slice(0, 6)}…{address.slice(-4)} <LogOut size={14} />
           </button>
         )}
+        {chainId !== bsc.id && <span className="wallet-error">Switch networks to use Boli Swap.</span>}
       </div>
     );
   }
@@ -38,12 +56,80 @@ function WalletControl({ compact = false }: { compact?: boolean }) {
   );
 }
 
+function TokenBalance({ token }: { token: Token }) {
+  const { address } = useAccount();
+  const { data, isLoading } = useBalance({
+    address,
+    token: token.native ? undefined : token.address,
+    query: { enabled: Boolean(address) },
+  });
+
+  if (!address) return <span className="token-balance">Connect wallet to view balance</span>;
+  if (isLoading) return <span className="token-balance">Balance loading…</span>;
+  return <span className="token-balance">Balance: {data ? Number(data.formatted).toLocaleString(undefined, { maximumFractionDigits: 5 }) : "0"} {token.symbol}</span>;
+}
+
+function TokenPicker({ selected, onSelect, onClose }: { selected: Token; onSelect: (token: Token) => void; onClose: () => void }) {
+  const [query, setQuery] = useState("");
+  const filtered = useMemo(() => tokens.filter(token =>
+    [token.symbol, token.name, token.address ?? ""].some(value => value.toLowerCase().includes(query.toLowerCase().trim()))
+  ), [query]);
+
+  return (
+    <div className="picker-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className="token-picker" role="dialog" aria-modal="true" aria-label="Choose a token">
+        <div className="picker-heading"><div><strong>Select a token</strong><small>Curated assets on BNB Smart Chain</small></div><button className="picker-close" onClick={onClose} aria-label="Close token picker"><X size={19}/></button></div>
+        <label className="token-search"><Search size={17}/><input autoFocus value={query} onChange={event => setQuery(event.target.value)} placeholder="Search name, symbol or contract"/></label>
+        <div className="picker-network"><span className="network-dot"/> BNB Smart Chain · Chain ID 56</div>
+        <div className="token-options">
+          {filtered.map(token => <button className="token-option" key={token.symbol} onClick={() => {onSelect(token);onClose();}}>
+            <span className={"token-avatar " + token.symbol.toLowerCase()}>{token.symbol === "BNB" ? "◆" : token.symbol.slice(0, 1)}</span>
+            <span className="token-option-main"><strong>{token.symbol}</strong><small>{token.name}</small>{token.address && <small className="contract-address">{token.address}</small>}</span>
+            {selected.symbol === token.symbol && <Check size={17} className="selected-check"/>}
+          </button>)}
+          {filtered.length === 0 && <div className="empty-tokens">No asset in the curated list matches that search.</div>}
+        </div>
+        <p className="picker-footnote">Only the assets listed here can be selected in this preview. A listing is not a guarantee of liquidity, price quality or safety. Always check the contract before trading.</p>
+      </section>
+    </div>
+  );
+}
+
+function TokenField({ label, token, onChoose, amount, onAmountChange, readOnly = false }: {
+  label: string; token: Token; onChoose: () => void; amount: string; onAmountChange?: (value: string) => void; readOnly?: boolean;
+}) {
+  return (
+    <div className="token-box">
+      <div className="token-label">{label}</div>
+      <div className="token-row">
+        <input value={amount} onChange={event => onAmountChange?.(event.target.value)} inputMode="decimal" placeholder="0.0" readOnly={readOnly} aria-label={label + " amount"}/>
+        <button className="token-select" type="button" onClick={onChoose}><span className={"token-avatar small " + token.symbol.toLowerCase()}>{token.symbol === "BNB" ? "◆" : token.symbol.slice(0, 1)}</span>{token.symbol}<ChevronDown size={16}/></button>
+      </div>
+      <div className="token-meta"><TokenBalance token={token}/>{token.address && <a href={"https://bscscan.com/token/" + token.address} target="_blank" rel="noreferrer">Contract <ExternalLink size={11}/></a>}</div>
+    </div>
+  );
+}
+
 export default function App() {
   const [active, setActive] = useState("Swap");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [fromAmount, setFromAmount] = useState("0.0");
-  const [toAmount, setToAmount] = useState("0.0");
+  const [fromAmount, setFromAmount] = useState("");
+  const [fromToken, setFromToken] = useState(tokens[0]);
+  const [toToken, setToToken] = useState(tokens[2]);
+  const [picker, setPicker] = useState<"from" | "to" | null>(null);
   const { isConnected, chainId } = useAccount();
+  const wrongNetwork = isConnected && chainId !== bsc.id;
+  const validAmount = fromAmount.trim() !== "" && Number.isFinite(Number(fromAmount)) && Number(fromAmount) > 0;
+
+  const selectToken = (token: Token) => {
+    if (picker === "from") {
+      if (token.symbol === toToken.symbol) setToToken(fromToken);
+      setFromToken(token);
+    } else if (picker === "to") {
+      if (token.symbol === fromToken.symbol) setFromToken(toToken);
+      setToToken(token);
+    }
+  };
 
   return (
     <main className="app-shell">
@@ -58,11 +144,19 @@ export default function App() {
         <div className="hero-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="boli-visual"><div className="plantain">B</div><span className="heat heat-one"/><span className="heat heat-two"/><span className="heat heat-three"/></div><div className="art-label"><Flame size={14}/> THE BOLI MOVEMENT</div></div>
       </section>
       <section className="workspace">
-        <div className="section-heading"><div><span className="eyebrow">TRADE SIMPLY</span><h2>{active === "Swap" ? "Swap tokens" : active}</h2><p>Trade across the BNB Chain ecosystem.</p></div><span className="live-pill"><i/> BNB SMART CHAIN</span></div>
-        <div className="swap-layout"><div className="swap-card"><div className="card-top"><strong>{active === "Swap" ? "Exchange" : active + " preview"}</strong><span className="settings">Slippage: 0.5%</span></div><div className="token-box"><div className="token-label">You pay</div><div className="token-row"><input value={fromAmount} onChange={e => setFromAmount(e.target.value)} inputMode="decimal"/><button className="token-select" type="button"><span className="token-icon">BNB</span> BNB <ChevronDown size={16}/></button></div><small>Balance: {isConnected && chainId === bsc.id ? "Live balance integration pending" : "Connect wallet"}</small></div><button className="switch-btn" onClick={() => {setFromAmount(toAmount);setToAmount(fromAmount)}}><ArrowDownUp size={17}/></button><div className="token-box"><div className="token-label">You receive</div><div className="token-row"><input value={toAmount} onChange={e => setToAmount(e.target.value)} inputMode="decimal"/><button className="token-select" type="button"><span className="token-icon boli">B</span> Select token <ChevronDown size={16}/></button></div><small>Choose from the supported token list once connected.</small></div><div className="swap-connect"><WalletControl/></div><p className="notice">Wallet connection uses your browser wallet on BNB Chain. Token discovery, quotes and live swap routing are not enabled yet. No transaction will be submitted.</p></div>
+        <div className="section-heading"><div><span className="eyebrow">TRADE SIMPLY</span><h2>{active === "Swap" ? "Swap tokens" : active}</h2><p>Choose assets on BNB Chain and review your wallet balances.</p></div><span className="live-pill"><i/> BNB SMART CHAIN</span></div>
+        <div className="swap-layout"><div className="swap-card">
+          <div className="card-top"><strong>{active === "Swap" ? "Exchange" : active + " preview"}</strong><span className="settings">Slippage: not configured</span></div>
+          <TokenField label="You pay" token={fromToken} onChoose={() => setPicker("from")} amount={fromAmount} onAmountChange={setFromAmount}/>
+          <button className="switch-btn" aria-label="Switch selected tokens" onClick={() => {setFromToken(toToken);setToToken(fromToken);}}><ArrowDownUp size={17}/></button>
+          <TokenField label="You receive" token={toToken} onChoose={() => setPicker("to")} amount="" readOnly/>
+          <button className="connect-wide" disabled={!isConnected || wrongNetwork || !validAmount || fromToken.symbol === toToken.symbol}><Wallet size={17}/>{!isConnected ? "Connect wallet to continue" : wrongNetwork ? "Switch to BNB Chain" : "Swap unavailable — routing not connected"}</button>
+          <p className="notice">Token selection and on-chain balance reads are enabled. Live prices, route quotes, price impact, approvals and swap execution are not connected. This interface will not submit a transaction.</p>
+        </div>
         <aside className="side-panel"><div className="side-title"><span className="side-icon"><BarChart3 size={18}/></span><div><strong>Boli ecosystem</strong><small>One culture. Many opportunities.</small></div></div>{[{name:"Boli Liquidity",desc:"Provide liquidity and support markets",icon:"◈"},{name:"Boli Grill",desc:"Explore future staking utilities",icon:"♨"},{name:"Boli Farms",desc:"Discover ecosystem opportunities",icon:"✳"},{name:"Boli Pad",desc:"Explore community launches",icon:"↗"}].map(item=><button className="ecosystem-row" key={item.name} onClick={()=>setActive(item.name)}><span className="eco-symbol">{item.icon}</span><span><strong>{item.name}</strong><small>{item.desc}</small></span><ArrowUpRight size={16}/></button>)}<div className="coming-soon"><span><Plus size={14}/> MORE IN DEVELOPMENT</span><p>Quests, Street Grillers and Boli Heat Map are on the roadmap.</p></div></aside></div>
       </section>
       <footer><span>© 2026 BOLI SWAP</span><span>BUILT ON BNB CHAIN · COMMUNITY POWERED</span><span>EARLY PREVIEW</span></footer>
+      {picker && <TokenPicker selected={picker === "from" ? fromToken : toToken} onSelect={selectToken} onClose={() => setPicker(null)}/>}
     </main>
   );
 }
