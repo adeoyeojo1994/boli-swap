@@ -79,7 +79,12 @@ function TokenBalance({ token }: { token: Token }) {
   const onBsc = chainId === bsc.id;
   const nativeBalance = useBalance({
     address,
-    query: { enabled: Boolean(address) && onBsc && Boolean(token.native) },
+    chainId: bsc.id,
+    query: {
+      enabled: Boolean(address) && onBsc && Boolean(token.native),
+      retry: 2,
+      retryDelay: 1500,
+    },
   });
   const tokenBalance = useReadContract({
     address: token.address,
@@ -91,13 +96,22 @@ function TokenBalance({ token }: { token: Token }) {
 
   if (!address) return <span className="token-balance">Connect wallet to view balance</span>;
   if (!onBsc) return <span className="token-balance">Switch to BNB Chain for balance</span>;
-  const loading = token.native ? nativeBalance.isLoading : tokenBalance.isLoading;
-  if (loading) return <span className="token-balance">Balance loading…</span>;
+  const activeQuery = token.native ? nativeBalance : tokenBalance;
+  if (activeQuery.isLoading) return <span className="token-balance">Fetching {token.symbol} balance…</span>;
+  if (activeQuery.isError) {
+    const message = activeQuery.error instanceof Error ? activeQuery.error.message : "The BNB Chain RPC did not respond.";
+    return (
+      <span className="token-balance balance-error">
+        Balance unavailable: {message.slice(0, 110)}{" "}
+        <button type="button" className="balance-retry" onClick={() => activeQuery.refetch()}>Retry</button>
+      </span>
+    );
+  }
   const raw = token.native ? nativeBalance.data?.value : tokenBalance.data;
   const decimals = token.native ? nativeBalance.data?.decimals : token.decimals;
   const formatted = raw !== undefined && decimals !== undefined
     ? Number(formatUnits(raw, decimals)).toLocaleString(undefined, { maximumFractionDigits: 5 })
-    : "0";
+    : "—";
   return <span className="token-balance">Balance: {formatted} {token.symbol}</span>;
 }
 
