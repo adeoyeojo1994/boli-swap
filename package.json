@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
+    "@walletconnect/ethereum-provider": "^2.21.1",
     "vite": "latest",
     "typescript": "latest",
     "react": "latest",
