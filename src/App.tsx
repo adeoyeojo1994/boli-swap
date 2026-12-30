@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { useAccount, useBalance, useConnect, useDisconnect, useSwitchChain } from "wagmi";
+import { useAccount, useBalance, useReadContract, useConnect, useDisconnect, useSwitchChain } from "wagmi";
 import { bsc } from "wagmi/chains";
 import { ArrowDownUp, ArrowUpRight, BarChart3, Check, ChevronDown, ExternalLink, Flame, Menu, Plus, Search, Wallet, X, LogOut } from "lucide-react";
+import { formatUnits } from "viem";
 import type { Address } from "viem";
 
 type Token = {
@@ -21,6 +22,14 @@ const tokens: Token[] = [
 ];
 
 const navItems = ["Swap", "Liquidity", "Boli Grill", "Boli Farms", "Boli Pad"];
+
+const erc20BalanceAbi = [{
+  type: "function",
+  name: "balanceOf",
+  stateMutability: "view",
+  inputs: [{ name: "account", type: "address" }],
+  outputs: [{ name: "", type: "uint256" }],
+}] as const;
 
 function WalletControl({ compact = false }: { compact?: boolean }) {
   const { address, isConnected, chainId } = useAccount();
@@ -59,16 +68,28 @@ function WalletControl({ compact = false }: { compact?: boolean }) {
 function TokenBalance({ token }: { token: Token }) {
   const { address, chainId } = useAccount();
   const onBsc = chainId === bsc.id;
-  const { data, isLoading } = useBalance({
+  const nativeBalance = useBalance({
     address,
-    token: token.native ? undefined : token.address,
-    query: { enabled: Boolean(address) && onBsc },
+    query: { enabled: Boolean(address) && onBsc && Boolean(token.native) },
+  });
+  const tokenBalance = useReadContract({
+    address: token.address,
+    abi: erc20BalanceAbi,
+    functionName: "balanceOf",
+    args: address ? [address] : undefined,
+    query: { enabled: Boolean(address) && onBsc && !token.native },
   });
 
   if (!address) return <span className="token-balance">Connect wallet to view balance</span>;
   if (!onBsc) return <span className="token-balance">Switch to BNB Chain for balance</span>;
-  if (isLoading) return <span className="token-balance">Balance loading…</span>;
-  return <span className="token-balance">Balance: {data ? Number(data.formatted).toLocaleString(undefined, { maximumFractionDigits: 5 }) : "0"} {token.symbol}</span>;
+  const loading = token.native ? nativeBalance.isLoading : tokenBalance.isLoading;
+  if (loading) return <span className="token-balance">Balance loading…</span>;
+  const raw = token.native ? nativeBalance.data?.value : tokenBalance.data;
+  const decimals = token.native ? nativeBalance.data?.decimals : token.decimals;
+  const formatted = raw !== undefined && decimals !== undefined
+    ? Number(formatUnits(raw, decimals)).toLocaleString(undefined, { maximumFractionDigits: 5 })
+    : "0";
+  return <span className="token-balance">Balance: {formatted} {token.symbol}</span>;
 }
 
 function TokenPicker({ selected, onSelect, onClose }: { selected: Token; onSelect: (token: Token) => void; onClose: () => void }) {
