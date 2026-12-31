@@ -7,3 +7,4 @@
 
 .balance-error { color: #ffb08a; }
 .balance-retry { margin-left: 6px; border: 1px solid rgba(255,176,138,.45); border-radius: 6px; padding: 2px 7px; color: #ffd2bd; background: transparent; cursor: pointer; font: inherit; }
+.curated-count{margin-left:auto;color:#d99a5e;font-size:9px;letter-spacing:.04em}.curated-label{font-size:8px!important;letter-spacing:.07em;color:#d99a5e!important}.picker-explorer{margin-left:auto;display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:8px;color:#d99a5e;background:#ffffff0b;text-decoration:none}.picker-explorer:hover{background:#d99a5e20}.token-option .selected-check{margin-left:0}

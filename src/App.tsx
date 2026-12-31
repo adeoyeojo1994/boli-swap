@@ -3,23 +3,7 @@ import { useAccount, useBalance, useReadContract, useConnect, useDisconnect, use
 import { bsc } from "wagmi/chains";
 import { ArrowDownUp, ArrowUpRight, BarChart3, Check, ChevronDown, ExternalLink, Flame, Menu, Plus, Search, Wallet, X, LogOut } from "lucide-react";
 import { formatUnits } from "viem";
-import type { Address } from "viem";
-
-type Token = {
-  symbol: string;
-  name: string;
-  address?: Address;
-  decimals: number;
-  native?: boolean;
-  description: string;
-};
-
-const tokens: Token[] = [
-  { symbol: "BNB", name: "BNB", decimals: 18, native: true, description: "Native BNB Chain asset" },
-  { symbol: "WBNB", name: "Wrapped BNB", address: "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c", decimals: 18, description: "Wrapped BNB" },
-  { symbol: "USDT", name: "Tether USD (Binance-Peg)", address: "0x55d398326f99059fF775485246999027B3197955", decimals: 18, description: "Binance-Peg BSC-USD" },
-  { symbol: "USDC", name: "USD Coin (Binance-Peg)", address: "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d", decimals: 18, description: "Binance-Peg USDC" },
-];
+import { tokens, type Token } from "./tokens";
 
 const navItems = ["Swap", "Liquidity", "Boli Grill", "Boli Farms", "Boli Pad"];
 
@@ -126,16 +110,16 @@ function TokenPicker({ selected, onSelect, onClose }: { selected: Token; onSelec
       <section className="token-picker" role="dialog" aria-modal="true" aria-label="Choose a token">
         <div className="picker-heading"><div><strong>Select a token</strong><small>Curated assets on BNB Smart Chain</small></div><button className="picker-close" onClick={onClose} aria-label="Close token picker"><X size={19}/></button></div>
         <label className="token-search"><Search size={17}/><input autoFocus value={query} onChange={event => setQuery(event.target.value)} placeholder="Search name, symbol or contract"/></label>
-        <div className="picker-network"><span className="network-dot"/> BNB Smart Chain · Chain ID 56</div>
+        <div className="picker-network"><span className="network-dot"/> BNB Smart Chain · Chain ID 56 <span className="curated-count">{tokens.length} curated assets</span></div>
         <div className="token-options">
           {filtered.map(token => <button className="token-option" key={token.symbol} onClick={() => {onSelect(token);onClose();}}>
             <span className={"token-avatar " + token.symbol.toLowerCase()}>{token.symbol === "BNB" ? "◆" : token.symbol.slice(0, 1)}</span>
-            <span className="token-option-main"><strong>{token.symbol}</strong><small>{token.name}</small>{token.address && <small className="contract-address">{token.address}</small>}</span>
+            <span className="token-option-main"><strong>{token.symbol}</strong><small>{token.name}</small>{token.address && <small className="contract-address">{token.address}</small>}<small className="curated-label">CURATED LISTING · NOT AN AUDIT</small></span>
             {selected.symbol === token.symbol && <Check size={17} className="selected-check"/>}
           </button>)}
           {filtered.length === 0 && <div className="empty-tokens">No asset in the curated list matches that search.</div>}
         </div>
-        <p className="picker-footnote">Only the assets listed here can be selected in this preview. A listing is not a guarantee of liquidity, price quality or safety. Always check the contract before trading.</p>
+        <p className="picker-footnote">Curated means included in the Boli Swap starter list; it does not mean audited, officially endorsed or guaranteed safe. Check the exact contract and liquidity independently before trading. Token verification and risk screening are still being developed.</p>
       </section>
     </div>
   );
@@ -151,7 +135,7 @@ function TokenField({ label, token, onChoose, amount, onAmountChange, readOnly =
         <input value={amount} onChange={event => onAmountChange?.(event.target.value)} inputMode="decimal" placeholder="0.0" readOnly={readOnly} aria-label={label + " amount"}/>
         <button className="token-select" type="button" onClick={onChoose}><span className={"token-avatar small " + token.symbol.toLowerCase()}>{token.symbol === "BNB" ? "◆" : token.symbol.slice(0, 1)}</span>{token.symbol}<ChevronDown size={16}/></button>
       </div>
-      <div className="token-meta"><TokenBalance token={token}/>{token.address && <a href={"https://bscscan.com/token/" + token.address} target="_blank" rel="noreferrer">Contract <ExternalLink size={11}/></a>}</div>
+      <div className="token-meta"><TokenBalance token={token}/>{token.explorerUrl && <a href={token.explorerUrl} target="_blank" rel="noreferrer">Contract <ExternalLink size={11}/></a>}</div>
     </div>
   );
 }
