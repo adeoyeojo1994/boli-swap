@@ -3,7 +3,14 @@ import { bsc } from "wagmi/chains";
 import { custom, fallback, http } from "viem";
 import { injected, walletConnect } from "wagmi/connectors";
 
+type Eip1193Provider = {
+  request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
+};
+
 const projectId = import.meta.env.VITE_WALLETCONNECT_PROJECT_ID;
+const injectedProvider = typeof window !== "undefined"
+  ? (window as unknown as { ethereum?: Eip1193Provider }).ethereum
+  : undefined;
 
 if (!projectId) console.error("WalletConnect is not configured: VITE_WALLETCONNECT_PROJECT_ID is missing.");
 
@@ -20,9 +27,7 @@ export const wagmiConfig = createConfig({
   ],
   transports: {
     [bsc.id]: fallback([
-      ...(typeof window !== "undefined" && (window as Window & { ethereum?: { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> } }).ethereum
-        ? [custom((window as Window & { ethereum: { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> } }).ethereum)]
-        : []),
+      ...(injectedProvider ? [custom(injectedProvider)] : []),
       http("https://bsc-dataseed.binance.org", { timeout: 8000 }),
       http("https://bsc-rpc.publicnode.com", { timeout: 8000 }),
       http("https://1rpc.io/bnb", { timeout: 8000 }),
